@@ -29,3 +29,6 @@ target_link_libraries(test_gradient_descent PRIVATE optforge)
 
 add_test(NAME gradient_descent COMMAND test_gradient_descent)
 set_tests_properties(gradient_descent PROPERTIES TIMEOUT 10)
+
+add_executable(gradient_descent_example examples/gradient_descent_example.cpp)
+target_link_libraries(gradient_descent_example PRIVATE optforge)
