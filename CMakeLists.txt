@@ -3,8 +3,14 @@ project(OptForge VERSION 0.1.0 LANGUAGES CXX)
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
+
+if(MSVC)
+    add_compile_options(/EHsc)
+endif()
+
 add_library(optforge STATIC
     src/quadratic.cpp
+    src/gradient_descent.cpp
 )
 
 target_include_directories(optforge PUBLIC
@@ -17,3 +23,9 @@ add_executable(test_quadratic tests/test_quadratic.cpp)
 target_link_libraries(test_quadratic PRIVATE optforge)
 
 add_test(NAME quadratic COMMAND test_quadratic)
+
+add_executable(test_gradient_descent tests/test_gradient_descent.cpp)
+target_link_libraries(test_gradient_descent PRIVATE optforge)
+
+add_test(NAME gradient_descent COMMAND test_gradient_descent)
+set_tests_properties(gradient_descent PROPERTIES TIMEOUT 10)
