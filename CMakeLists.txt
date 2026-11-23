@@ -10,7 +10,10 @@ endif()
 
 add_library(optforge STATIC
     src/quadratic.cpp
+    src/diagonal_quadratic.cpp
     src/gradient_descent.cpp
+    src/momentum.cpp
+    src/adam.cpp
 )
 
 target_include_directories(optforge PUBLIC
@@ -24,11 +27,28 @@ target_link_libraries(test_quadratic PRIVATE optforge)
 
 add_test(NAME quadratic COMMAND test_quadratic)
 
+add_executable(test_diagonal_quadratic tests/test_diagonal_quadratic.cpp)
+target_link_libraries(test_diagonal_quadratic PRIVATE optforge)
+
+add_test(NAME diagonal_quadratic COMMAND test_diagonal_quadratic)
+
 add_executable(test_gradient_descent tests/test_gradient_descent.cpp)
 target_link_libraries(test_gradient_descent PRIVATE optforge)
 
 add_test(NAME gradient_descent COMMAND test_gradient_descent)
 set_tests_properties(gradient_descent PROPERTIES TIMEOUT 10)
+
+add_executable(test_momentum tests/test_momentum.cpp)
+target_link_libraries(test_momentum PRIVATE optforge)
+
+add_test(NAME momentum COMMAND test_momentum)
+set_tests_properties(momentum PROPERTIES TIMEOUT 10)
+
+add_executable(test_adam tests/test_adam.cpp)
+target_link_libraries(test_adam PRIVATE optforge)
+
+add_test(NAME adam COMMAND test_adam)
+set_tests_properties(adam PROPERTIES TIMEOUT 10)
 
 add_executable(gradient_descent_example examples/gradient_descent_example.cpp)
 target_link_libraries(gradient_descent_example PRIVATE optforge)
