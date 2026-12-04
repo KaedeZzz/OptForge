@@ -50,5 +50,11 @@ target_link_libraries(test_adam PRIVATE optforge)
 add_test(NAME adam COMMAND test_adam)
 set_tests_properties(adam PROPERTIES TIMEOUT 10)
 
+add_executable(test_host_buffer tests/test_host_buffer.cpp)
+target_link_libraries(test_host_buffer PRIVATE optforge)
+
+add_test(NAME host_buffer COMMAND test_host_buffer)
+set_tests_properties(host_buffer PROPERTIES TIMEOUT 10)
+
 add_executable(gradient_descent_example examples/gradient_descent_example.cpp)
 target_link_libraries(gradient_descent_example PRIVATE optforge)
