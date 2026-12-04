@@ -62,6 +62,12 @@ target_link_libraries(test_concepts PRIVATE optforge)
 add_test(NAME concepts COMMAND test_concepts)
 set_tests_properties(concepts PROPERTIES TIMEOUT 10)
 
+add_executable(test_adam_solver tests/test_adam_solver.cpp)
+target_link_libraries(test_adam_solver PRIVATE optforge)
+
+add_test(NAME adam_solver COMMAND test_adam_solver)
+set_tests_properties(adam_solver PROPERTIES TIMEOUT 10)
+
 add_executable(gradient_descent_example examples/gradient_descent_example.cpp)
 target_link_libraries(gradient_descent_example PRIVATE optforge)
 
