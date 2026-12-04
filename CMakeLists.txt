@@ -58,3 +58,6 @@ set_tests_properties(host_buffer PROPERTIES TIMEOUT 10)
 
 add_executable(gradient_descent_example examples/gradient_descent_example.cpp)
 target_link_libraries(gradient_descent_example PRIVATE optforge)
+
+add_executable(bench_stream benchmark/bench_stream.cpp)
+target_link_libraries(bench_stream PRIVATE optforge)
