@@ -3,6 +3,7 @@ build-*/
 cmake-build-*/
 .vscode/
 .idea/
+.clangd
 *.obj
 *.o
 *.exe
