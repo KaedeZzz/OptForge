@@ -73,3 +73,6 @@ target_link_libraries(gradient_descent_example PRIVATE optforge)
 
 add_executable(bench_stream benchmark/bench_stream.cpp)
 target_link_libraries(bench_stream PRIVATE optforge)
+
+add_executable(bench_adam benchmark/bench_adam.cpp)
+target_link_libraries(bench_adam PRIVATE optforge)
