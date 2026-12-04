@@ -3,6 +3,7 @@
 #include <cstdint>
 #include <iostream>
 #include <type_traits>
+#include <utility>
 
 namespace {
 
@@ -19,6 +20,10 @@ static_assert(!std::is_copy_constructible_v<HostBuffer<float>>);
 static_assert(!std::is_copy_assignable_v<HostBuffer<float>>);
 static_assert(!std::is_copy_constructible_v<HostBuffer<double>>);
 static_assert(!std::is_copy_assignable_v<HostBuffer<double>>);
+static_assert(std::is_nothrow_move_constructible_v<HostBuffer<float>>);
+static_assert(std::is_nothrow_move_assignable_v<HostBuffer<float>>);
+static_assert(std::is_nothrow_move_constructible_v<HostBuffer<double>>);
+static_assert(std::is_nothrow_move_assignable_v<HostBuffer<double>>);
 
 template <typename T>
 bool test_basic_buffer() {
@@ -72,10 +77,59 @@ bool test_basic_buffer() {
     return true;
 }
 
+template <typename T>
+bool test_move_semantics() {
+    HostBuffer<T> source(8);
+    auto src_span = source.span();
+    for (std::size_t i = 0; i < src_span.size(); ++i) {
+        src_span[i] = static_cast<T>(i * 2 + 1);
+    }
+    const T* const original_ptr = source.data();
+
+    // Move construction transfers pointer ownership without copying.
+    HostBuffer<T> moved(std::move(source));
+    if (!check(moved.data() == original_ptr && moved.size() == 8,
+               "Move construction should take ownership of the original allocation") ||
+        !check(source.data() == nullptr && source.size() == 0,
+               "Moved-from HostBuffer should be left empty")) {
+        return false;
+    }
+
+    // Move assignment into an empty buffer.
+    HostBuffer<T> empty_target;
+    empty_target = std::move(moved);
+    if (!check(empty_target.data() == original_ptr && empty_target.size() == 8,
+               "Move assignment into empty buffer should take ownership") ||
+        !check(moved.data() == nullptr && moved.size() == 0,
+               "Moved-from HostBuffer should be empty after assignment")) {
+        return false;
+    }
+
+    // Move assignment into an already-allocated buffer.
+    HostBuffer<T> occupied_target(4);
+    occupied_target = std::move(empty_target);
+    if (!check(occupied_target.data() == original_ptr && occupied_target.size() == 8,
+               "Move assignment into occupied buffer should replace ownership") ||
+        !check(empty_target.data() == nullptr && empty_target.size() == 0,
+               "Moved-from HostBuffer should be empty after replacing occupied buffer")) {
+        return false;
+    }
+
+    for (std::size_t i = 0; i < occupied_target.size(); ++i) {
+        if (!check(occupied_target.span()[i] == static_cast<T>(i * 2 + 1),
+                   "Data should remain intact after moves")) {
+            return false;
+        }
+    }
+
+    return true;
+}
+
 } // namespace
 
 int main() {
-    if (!test_basic_buffer<float>() || !test_basic_buffer<double>()) {
+    if (!test_basic_buffer<float>() || !test_basic_buffer<double>() ||
+        !test_move_semantics<float>() || !test_move_semantics<double>()) {
         return 1;
     }
     return 0;

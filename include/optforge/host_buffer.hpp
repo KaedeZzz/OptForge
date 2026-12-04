@@ -32,6 +32,27 @@ public:
         }
     }
 
+    HostBuffer(HostBuffer&& other) noexcept {
+        data_ = other.data_;
+        size_ = other.size_;
+        other.data_ = nullptr;
+        other.size_ = 0;
+    }
+
+    HostBuffer& operator=(HostBuffer&& other) noexcept {
+        if (this == &other) {
+            return *this;
+        }
+        if (data_ != nullptr) {
+            ::operator delete(data_, std::align_val_t{kAlignment});
+        }
+        data_ = other.data_;
+        size_ = other.size_;
+        other.data_ = nullptr;
+        other.size_ = 0;
+        return *this;
+    }
+
     HostBuffer(const HostBuffer&) = delete;
     HostBuffer& operator=(const HostBuffer&) = delete;
 
