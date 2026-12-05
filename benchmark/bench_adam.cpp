@@ -5,6 +5,7 @@
 #include <cstddef>
 #include <iomanip>
 #include <iostream>
+#include <omp.h>
 #include <span>
 
 namespace {
@@ -34,7 +35,8 @@ public:
         const Real* x_ptr = x.data();
         Real* g_ptr = grad.data();
         const std::size_t n = x.size();
-        for (std::size_t i = 0; i < n; ++i) {
+        #pragma omp parallel for
+        for (std::ptrdiff_t i = 0; i < static_cast<std::ptrdiff_t>(n); ++i) {
             g_ptr[i] = c[i] * x_ptr[i];
         }
     }
@@ -101,7 +103,8 @@ void run_benchmark(std::size_t n, std::size_t iters) {
 } // namespace
 
 int main() {
-    std::cout << "AdamSolver<float> CPU Scalar Baseline (DiagonalQuadratic)\n";
+    std::cout << "AdamSolver<float> CPU OpenMP (" << omp_get_max_threads()
+              << " threads, DiagonalQuadratic)\n";
     std::cout << std::setw(10) << "N"
               << std::setw(14) << "WorkSet(MB)"
               << std::setw(14) << "ms/iter"

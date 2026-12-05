@@ -4,6 +4,7 @@
 #include <chrono>
 #include <cstddef>
 #include <iostream>
+#include <omp.h>
 
 int main() {
     constexpr std::size_t n = 16'000'000;
@@ -23,7 +24,8 @@ int main() {
         const float* a_ptr = a.data();
         const float* b_ptr = b.data();
         float* c_ptr = c.data();
-        for (std::size_t i = 0; i < n; ++i) {
+        #pragma omp parallel for
+        for (std::ptrdiff_t i = 0; i < static_cast<std::ptrdiff_t>(n); ++i) {
             c_ptr[i] = a_ptr[i] + scalar * b_ptr[i];
         }
     };
@@ -51,7 +53,7 @@ int main() {
 
     std::cout << "N = " << n << " (" << (total_bytes / 1e6) << " MB/iter)\n";
     std::cout << "Best time: " << (best_seconds * 1e3) << " ms\n";
-    std::cout << "Effective bandwidth (1 thread): " << bandwidth_gb_s << " GB/s\n";
+    std::cout << "Effective bandwidth (" << omp_get_max_threads() << "threads): " << bandwidth_gb_s << " GB/s\n";
     std::cout << "Checksum c[0] = " << c.data()[0] << "\n";
     return 0;
 }

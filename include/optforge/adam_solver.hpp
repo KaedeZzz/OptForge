@@ -8,6 +8,7 @@
 #include <cmath>
 #include <concepts>
 #include <cstddef>
+#include <omp.h>
 #include <span>
 #include <stdexcept>
 
@@ -57,16 +58,17 @@ public:
             objective.gradient(x, grad_.span());
 
             double norm = 0.0;
-            for (std::size_t i = 0; i < n; ++i) {
-                if (!std::isfinite(grad[i])) {
-                    result.stop_reason = StopReason::NonFinite;
-                    result.final_gradient_norm = static_cast<double>(grad[i]);
-                    return result;
-                }
-                norm += double(grad[i]) * double(grad[i]);
+            #pragma omp parallel for reduction(+:norm)
+            for (std::ptrdiff_t i = 0; i < static_cast<std::ptrdiff_t>(n); ++i) {
+                const double g = static_cast<double>(grad[i]);
+                norm += g * g;
             }
             norm = std::sqrt(norm);
             result.final_gradient_norm = norm;
+            if (!std::isfinite(norm)) {
+                result.stop_reason = StopReason::NonFinite;
+                return result;
+            }
 
             if (norm <= static_cast<double>(options_.gradient_tolerance)) {
                 result.stop_reason = StopReason::GradientTolerance;
@@ -85,7 +87,8 @@ public:
             const Real one_minus_b1 = Real{1} - options_.beta1;
             const Real one_minus_b2 = Real{1} - options_.beta2;
             const Real step_size = options_.learning_rate * inv_m_corr;
-            for (std::size_t i = 0; i < n; ++i) {
+            #pragma omp parallel for
+            for (std::ptrdiff_t i = 0; i < static_cast<std::ptrdiff_t>(n); ++i) {
                 v[i] = options_.beta2 * v[i] + one_minus_b2 * grad[i] * grad[i];
                 m[i] = options_.beta1 * m[i] + one_minus_b1 * grad[i];
                 x[i] -= step_size * m[i] / (std::sqrt(v[i] * inv_v_corr) + options_.epsilon);
@@ -119,7 +122,6 @@ private:
             m_ = HostBuffer<Real>(n);
             v_ = HostBuffer<Real>(n);
         } else {
-            // 复用已有内存（零堆分配），只需要把一二阶矩清零
             std::fill_n(m_.data(), n, Real{0});
             std::fill_n(v_.data(), n, Real{0});
         }

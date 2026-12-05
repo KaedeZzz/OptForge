@@ -8,6 +8,8 @@ if(MSVC)
     add_compile_options(/EHsc)
 endif()
 
+find_package(OpenMP)
+
 add_library(optforge STATIC
     src/quadratic.cpp
     src/diagonal_quadratic.cpp
@@ -19,6 +21,10 @@ add_library(optforge STATIC
 target_include_directories(optforge PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}/include
 )
+
+if(OpenMP_CXX_FOUND)
+    target_link_libraries(optforge PUBLIC OpenMP::OpenMP_CXX)
+endif()
 
 enable_testing()
 
