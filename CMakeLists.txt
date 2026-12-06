@@ -104,4 +104,7 @@ if(CMAKE_CUDA_COMPILER)
     target_link_libraries(test_device_buffer PRIVATE optforge CUDA::cudart)
     add_test(NAME device_buffer COMMAND test_device_buffer)
     set_tests_properties(device_buffer PROPERTIES TIMEOUT 10)
+
+    add_executable(bench_stream_cuda benchmark/bench_stream_cuda.cu)
+    target_link_libraries(bench_stream_cuda PRIVATE optforge CUDA::cudart)
 endif()
