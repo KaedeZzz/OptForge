@@ -5,10 +5,25 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
 if(MSVC)
-    add_compile_options(/EHsc /arch:AVX2)
+    add_compile_options($<$<COMPILE_LANGUAGE:CXX>:/EHsc> $<$<COMPILE_LANGUAGE:CXX>:/arch:AVX2>)
 endif()
 
 find_package(OpenMP)
+
+option(OPTFORGE_ENABLE_CUDA "Build CUDA backend and benchmarks" ON)
+if(OPTFORGE_ENABLE_CUDA)
+    include(CheckLanguage)
+    check_language(CUDA)
+    if(CMAKE_CUDA_COMPILER)
+        enable_language(CUDA)
+        set(CMAKE_CUDA_STANDARD 20)
+        set(CMAKE_CUDA_STANDARD_REQUIRED ON)
+        if(NOT DEFINED CMAKE_CUDA_ARCHITECTURES)
+            set(CMAKE_CUDA_ARCHITECTURES 89)
+        endif()
+        find_package(CUDAToolkit REQUIRED)
+    endif()
+endif()
 
 add_library(optforge STATIC
     src/quadratic.cpp
@@ -23,7 +38,8 @@ target_include_directories(optforge PUBLIC
 )
 
 if(OpenMP_CXX_FOUND)
-    target_link_libraries(optforge PUBLIC OpenMP::OpenMP_CXX)
+    target_compile_options(optforge PUBLIC $<$<COMPILE_LANGUAGE:CXX>:${OpenMP_CXX_FLAGS}>)
+    target_link_libraries(optforge PUBLIC ${OpenMP_CXX_LIBRARIES})
 endif()
 
 enable_testing()
@@ -82,3 +98,10 @@ target_link_libraries(bench_stream PRIVATE optforge)
 
 add_executable(bench_adam benchmark/bench_adam.cpp)
 target_link_libraries(bench_adam PRIVATE optforge)
+
+if(CMAKE_CUDA_COMPILER)
+    add_executable(test_device_buffer tests/test_device_buffer.cu)
+    target_link_libraries(test_device_buffer PRIVATE optforge CUDA::cudart)
+    add_test(NAME device_buffer COMMAND test_device_buffer)
+    set_tests_properties(device_buffer PROPERTIES TIMEOUT 10)
+endif()
