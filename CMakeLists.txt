@@ -5,7 +5,7 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
 if(MSVC)
-    add_compile_options(/EHsc)
+    add_compile_options(/EHsc /arch:AVX2)
 endif()
 
 find_package(OpenMP)

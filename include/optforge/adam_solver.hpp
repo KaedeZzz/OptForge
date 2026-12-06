@@ -3,6 +3,7 @@
 #include <optforge/concepts.hpp>
 #include <optforge/host_buffer.hpp>
 #include <optforge/result.hpp>
+#include <optforge/simd_kernels.hpp>
 
 #include <algorithm>
 #include <cmath>
@@ -84,14 +85,21 @@ public:
             const Real inv_m_corr = Real{1} / (Real{1} - beta1_pow);
             const Real inv_v_corr = Real{1} / (Real{1} - beta2_pow);
             
-            const Real one_minus_b1 = Real{1} - options_.beta1;
-            const Real one_minus_b2 = Real{1} - options_.beta2;
             const Real step_size = options_.learning_rate * inv_m_corr;
-            #pragma omp parallel for
-            for (std::ptrdiff_t i = 0; i < static_cast<std::ptrdiff_t>(n); ++i) {
-                v[i] = options_.beta2 * v[i] + one_minus_b2 * grad[i] * grad[i];
-                m[i] = options_.beta1 * m[i] + one_minus_b1 * grad[i];
-                x[i] -= step_size * m[i] / (std::sqrt(v[i] * inv_v_corr) + options_.epsilon);
+            if constexpr (std::same_as<Real, float>) {
+                detail::adam_step_avx2(
+                    x.data(), grad, m, v, n,
+                    options_.beta1, options_.beta2, step_size, inv_v_corr, options_.epsilon
+                );
+            } else {
+                const Real one_minus_b1 = Real{1} - options_.beta1;
+                const Real one_minus_b2 = Real{1} - options_.beta2;
+                #pragma omp parallel for
+                for (std::ptrdiff_t i = 0; i < static_cast<std::ptrdiff_t>(n); ++i) {
+                    v[i] = options_.beta2 * v[i] + one_minus_b2 * grad[i] * grad[i];
+                    m[i] = options_.beta1 * m[i] + one_minus_b1 * grad[i];
+                    x[i] -= step_size * m[i] / (std::sqrt(v[i] * inv_v_corr) + options_.epsilon);
+                }
             }
             ++result.iterations;
         }

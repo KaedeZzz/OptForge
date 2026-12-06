@@ -143,11 +143,54 @@ bool test_non_finite_and_invalid_inputs() {
     return check(threw_x, "Non-finite initial x should throw std::invalid_argument");
 }
 
+bool test_avx2_matches_scalar_including_tail() {
+    // n = 19 exercises 2 full 8-wide AVX2 chunks (16) + 3 scalar tail elements.
+    constexpr std::size_t n = 19;
+    HostBuffer<float> x_avx(n), m_avx(n), v_avx(n), grad(n);
+    std::vector<float> x_ref(n), m_ref(n), v_ref(n);
+
+    for (std::size_t i = 0; i < n; ++i) {
+        const float xi = static_cast<float>(static_cast<int>(i) - 9) * 0.35f;
+        const float gi = static_cast<float>(i + 1) * 0.25f;
+        const float mi = static_cast<float>(i % 5) * 0.1f;
+        const float vi = static_cast<float>(i % 4) * 0.2f + 0.05f;
+        x_avx.data()[i] = x_ref[i] = xi;
+        m_avx.data()[i] = m_ref[i] = mi;
+        v_avx.data()[i] = v_ref[i] = vi;
+        grad.data()[i] = gi;
+    }
+
+    constexpr float beta1 = 0.9f;
+    constexpr float beta2 = 0.999f;
+    constexpr float step_size = 0.01f / (1.0f - beta1);
+    constexpr float inv_v_corr = 1.0f / (1.0f - beta2);
+    constexpr float eps = 1e-8f;
+
+    optforge::detail::adam_step_avx2(
+        x_avx.data(), grad.data(), m_avx.data(), v_avx.data(),
+        n, beta1, beta2, step_size, inv_v_corr, eps
+    );
+
+    for (std::size_t i = 0; i < n; ++i) {
+        m_ref[i] = beta1 * m_ref[i] + (1.0f - beta1) * grad.data()[i];
+        v_ref[i] = beta2 * v_ref[i] + (1.0f - beta2) * grad.data()[i] * grad.data()[i];
+        x_ref[i] -= step_size * m_ref[i] / (std::sqrt(v_ref[i] * inv_v_corr) + eps);
+
+        if (!check(std::abs(m_avx.data()[i] - m_ref[i]) <= 1e-6f &&
+                       std::abs(v_avx.data()[i] - v_ref[i]) <= 1e-6f &&
+                       std::abs(x_avx.data()[i] - x_ref[i]) <= 1e-6f,
+                   "AVX2 Adam step diverged from scalar reference")) {
+            return false;
+        }
+    }
+    return true;
+}
+
 } // namespace
 
 int main() {
     if (!test_double_exact_two_steps() || !test_float_convergence_and_reuse() ||
-        !test_non_finite_and_invalid_inputs()) {
+        !test_non_finite_and_invalid_inputs() || !test_avx2_matches_scalar_including_tail()) {
         return 1;
     }
     return 0;
