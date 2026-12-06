@@ -186,11 +186,52 @@ bool test_avx2_matches_scalar_including_tail() {
     return true;
 }
 
+bool test_all_backends_match() {
+    constexpr std::size_t n = 100;
+    const SimpleQuadratic<float> objective;
+    AdamSolverOptions<float> options;
+    options.learning_rate = 0.05f;
+    options.max_iterations = 25;
+    options.gradient_tolerance = 0.0f;
+
+    HostBuffer<float> x_scalar(n), x_omp(n), x_avx2(n);
+    for (std::size_t i = 0; i < n; ++i) {
+        const float v = static_cast<float>(static_cast<int>(i % 11) - 5) * 0.4f;
+        x_scalar.data()[i] = x_omp.data()[i] = x_avx2.data()[i] = v;
+    }
+
+    AdamSolver<float, optforge::CpuScalarBackend> s_scalar(options);
+    AdamSolver<float, optforge::CpuOpenMpBackend> s_omp(options);
+    AdamSolver<float, optforge::CpuAvx2Backend> s_avx2(options);
+
+    const auto r_scalar = s_scalar.solve(objective, x_scalar.span());
+    const auto r_omp = s_omp.solve(objective, x_omp.span());
+    const auto r_avx2 = s_avx2.solve(objective, x_avx2.span());
+
+    if (!check(r_scalar.iterations == 25 && r_omp.iterations == 25 && r_avx2.iterations == 25,
+               "All backends should run 25 iterations") ||
+        !check(std::abs(r_omp.final_gradient_norm - r_scalar.final_gradient_norm) <= 1e-5 &&
+                   std::abs(r_avx2.final_gradient_norm - r_scalar.final_gradient_norm) <= 1e-5,
+               "Final gradient norms should match across all backends")) {
+        return false;
+    }
+
+    for (std::size_t i = 0; i < n; ++i) {
+        if (!check(std::abs(x_omp.data()[i] - x_scalar.data()[i]) <= 1e-5f &&
+                       std::abs(x_avx2.data()[i] - x_scalar.data()[i]) <= 1e-5f,
+                   "Final points should match across all backends")) {
+            return false;
+        }
+    }
+    return true;
+}
+
 } // namespace
 
 int main() {
     if (!test_double_exact_two_steps() || !test_float_convergence_and_reuse() ||
-        !test_non_finite_and_invalid_inputs() || !test_avx2_matches_scalar_including_tail()) {
+        !test_non_finite_and_invalid_inputs() || !test_avx2_matches_scalar_including_tail() ||
+        !test_all_backends_match()) {
         return 1;
     }
     return 0;

@@ -1,15 +1,14 @@
 #pragma once
 
+#include <optforge/backends.hpp>
 #include <optforge/concepts.hpp>
 #include <optforge/host_buffer.hpp>
 #include <optforge/result.hpp>
-#include <optforge/simd_kernels.hpp>
 
 #include <algorithm>
 #include <cmath>
 #include <concepts>
 #include <cstddef>
-#include <omp.h>
 #include <span>
 #include <stdexcept>
 
@@ -25,7 +24,7 @@ struct AdamSolverOptions {
     Real epsilon = static_cast<Real>(1e-8);
 };
 
-template <std::floating_point Real>
+template <std::floating_point Real, typename Backend = CpuAvx2Backend>
 class AdamSolver {
 public:
     explicit AdamSolver(AdamSolverOptions<Real> options = {})
@@ -58,13 +57,7 @@ public:
         while (true) {
             objective.gradient(x, grad_.span());
 
-            double norm = 0.0;
-            #pragma omp parallel for reduction(+:norm)
-            for (std::ptrdiff_t i = 0; i < static_cast<std::ptrdiff_t>(n); ++i) {
-                const double g = static_cast<double>(grad[i]);
-                norm += g * g;
-            }
-            norm = std::sqrt(norm);
+            const double norm = Backend::l2_norm(grad, n);
             result.final_gradient_norm = norm;
             if (!std::isfinite(norm)) {
                 result.stop_reason = StopReason::NonFinite;
@@ -84,23 +77,12 @@ public:
             beta2_pow *= options_.beta2;
             const Real inv_m_corr = Real{1} / (Real{1} - beta1_pow);
             const Real inv_v_corr = Real{1} / (Real{1} - beta2_pow);
-            
             const Real step_size = options_.learning_rate * inv_m_corr;
-            if constexpr (std::same_as<Real, float>) {
-                detail::adam_step_avx2(
-                    x.data(), grad, m, v, n,
-                    options_.beta1, options_.beta2, step_size, inv_v_corr, options_.epsilon
-                );
-            } else {
-                const Real one_minus_b1 = Real{1} - options_.beta1;
-                const Real one_minus_b2 = Real{1} - options_.beta2;
-                #pragma omp parallel for
-                for (std::ptrdiff_t i = 0; i < static_cast<std::ptrdiff_t>(n); ++i) {
-                    v[i] = options_.beta2 * v[i] + one_minus_b2 * grad[i] * grad[i];
-                    m[i] = options_.beta1 * m[i] + one_minus_b1 * grad[i];
-                    x[i] -= step_size * m[i] / (std::sqrt(v[i] * inv_v_corr) + options_.epsilon);
-                }
-            }
+
+            Backend::adam_step(
+                x.data(), grad, m, v, n,
+                options_.beta1, options_.beta2, step_size, inv_v_corr, options_.epsilon
+            );
             ++result.iterations;
         }
     }
