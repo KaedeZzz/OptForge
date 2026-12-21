@@ -107,4 +107,18 @@ if(CMAKE_CUDA_COMPILER)
 
     add_executable(bench_stream_cuda benchmark/bench_stream_cuda.cu)
     target_link_libraries(bench_stream_cuda PRIVATE optforge CUDA::cudart)
+
+    add_executable(test_adam_cuda tests/test_adam_cuda.cu)
+    target_link_libraries(test_adam_cuda PRIVATE optforge CUDA::cudart)
+    if(MSVC AND OpenMP_CXX_FOUND)
+        target_compile_options(test_adam_cuda PRIVATE $<$<COMPILE_LANGUAGE:CUDA>:-Xcompiler=/openmp -Xcompiler=/arch:AVX2>)
+    endif()
+    add_test(NAME adam_cuda COMMAND test_adam_cuda)
+    set_tests_properties(adam_cuda PROPERTIES TIMEOUT 15)
+
+    add_executable(bench_adam_cuda benchmark/bench_adam_cuda.cu)
+    target_link_libraries(bench_adam_cuda PRIVATE optforge CUDA::cudart)
+    if(MSVC AND OpenMP_CXX_FOUND)
+        target_compile_options(bench_adam_cuda PRIVATE $<$<COMPILE_LANGUAGE:CUDA>:-Xcompiler=/openmp -Xcompiler=/arch:AVX2>)
+    endif()
 endif()
